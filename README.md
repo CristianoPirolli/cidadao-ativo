@@ -19,6 +19,7 @@ Projeto desenvolvido no PRATIC IV — UNOESC. Os materiais acadêmicos estão em
 - [Testes e qualidade](#testes-e-qualidade)
 - [Variáveis de ambiente](#variáveis-de-ambiente)
 - [API](#api)
+- [Modelo de dados](#modelo-de-dados)
 - [Perfis de usuário](#perfis-de-usuário)
 - [App no celular (PWA)](#app-no-celular-pwa)
 - [Privacidade (LGPD) e acessibilidade](#privacidade-lgpd-e-acessibilidade)
@@ -94,7 +95,9 @@ cidadao-ativo/
 ├── docker/
 │   ├── backend/                 # Dockerfile e entrypoint
 │   └── nginx/                   # Configuração do proxy reverso
-├── docs/pratic-iv/              # Relatório, diagnóstico e apresentação
+├── docs/
+│   ├── modelo-er.mmd            # Diagrama entidade-relacionamento (Mermaid)
+│   └── pratic-iv/               # Relatório, diagnóstico e apresentação
 ├── docker-compose.yml           # Stack completa (db + redis + backend + nginx)
 ├── docker-compose.dev.yml       # Sobrescrita para desenvolvimento
 └── .env.example
@@ -277,6 +280,111 @@ Todas as rotas retornam JSON no formato `{"success": bool, "data": ..., "error":
 
 Status de chamado: `aberto`, `visualizado`, `em_andamento` (alias `em_execucao`), `resolvido`, `rejeitado`.
 Categorias: `iluminacao`, `via_publica`, `agua_esgoto`, `limpeza`, `outros`.
+
+## Modelo de dados
+
+Diagrama entidade-relacionamento das tabelas do banco (PostgreSQL), gerado a partir dos models de `accounts`, `reports` e `ouvidoria`. O arquivo-fonte fica em [`docs/modelo-er.mmd`](docs/modelo-er.mmd); ao alterar um model, atualize os dois.
+
+```mermaid
+erDiagram
+    USER {
+        bigint id PK
+        varchar name
+        varchar email UK
+        varchar password
+        varchar user_type
+        varchar cpf UK
+        varchar cnpj UK
+        varchar telefone
+        varchar orgao_nome
+        varchar residence_proof_path
+        varchar residence_proof_type
+        int municipio_ibge_id
+        varchar municipio_nome
+        varchar municipio_uf
+        int municipio_origem_id
+        varchar municipio_origem_nome
+        varchar municipio_origem_uf
+        boolean is_active
+        boolean is_admin
+        boolean is_approved
+        bigint approved_by_id FK
+        timestamptz approved_at
+        timestamptz privacy_accepted_at
+        timestamptz created_at
+        timestamptz last_login
+    }
+    APPROVAL_REQUEST {
+        bigint id PK
+        bigint user_id FK
+        bigint agency_id FK
+        varchar status
+        text rejection_reason
+        timestamptz requested_at
+        timestamptz resolved_at
+    }
+    REPORT {
+        bigint id PK
+        varchar title
+        text description
+        varchar category
+        float lat
+        float lng
+        varchar image_path
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz viewed_at
+        timestamptz completed_at
+        int municipio_ibge_id
+        varchar municipio_nome
+        varchar municipio_uf
+        bigint user_id FK
+        bigint assigned_to FK
+    }
+    REPORT_HISTORY {
+        bigint id PK
+        bigint report_id FK
+        bigint user_id FK
+        varchar action
+        varchar old_status
+        varchar new_status
+        text comment
+        timestamptz created_at
+    }
+    REPORT_URGENCY_VOTE {
+        bigint id PK
+        bigint report_id FK "UK com user_id"
+        bigint user_id FK "UK com report_id"
+        timestamptz created_at
+    }
+    OUVIDORIA_MESSAGE {
+        bigint id PK
+        bigint user_id FK
+        int municipio_ibge_id
+        varchar municipio_nome
+        varchar municipio_uf
+        text content
+        timestamptz created_at
+        boolean is_active
+        bigint moderated_by FK
+        timestamptz moderated_at
+    }
+
+    USER |o--o{ USER : "aprova"
+    USER ||--o{ APPROVAL_REQUEST : "solicita"
+    USER |o--o{ APPROVAL_REQUEST : "decide (órgão)"
+    USER |o--o{ REPORT : "abre"
+    USER |o--o{ REPORT : "é responsável"
+    REPORT ||--o{ REPORT_HISTORY : "tem"
+    USER ||--o{ REPORT_HISTORY : "registra"
+    REPORT ||--o{ REPORT_URGENCY_VOTE : "recebe"
+    USER ||--o{ REPORT_URGENCY_VOTE : "vota"
+    USER ||--o{ OUVIDORIA_MESSAGE : "escreve"
+    USER |o--o{ OUVIDORIA_MESSAGE : "modera"
+```
+
+Um único modelo `User` representa cidadãos, órgãos e administradores (campo `user_type`). Os dados de município (`municipio_ibge_id`, `municipio_nome`, `municipio_uf`) vêm da API do IBGE e ficam gravados em cada tabela, sem tabela própria.
 
 ## Perfis de usuário
 
