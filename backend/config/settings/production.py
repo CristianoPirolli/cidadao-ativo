@@ -13,6 +13,8 @@ if not SECRET_KEY or SECRET_KEY.startswith('insecure'):
 # Atrás do Nginx
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
+# Limite de tentativas por pessoa, e não pelo endereço do Nginx
+RATELIMIT_IP_META_KEY = 'apps.core.services.client_ip.client_ip'
 
 # Ative quando a aplicação estiver servida via HTTPS
 SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', False)

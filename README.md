@@ -428,7 +428,7 @@ docker compose exec backend python manage.py purge_residence_proofs           # 
 
 1. **Servidor com Docker** e um domínio apontando para ele.
 2. **`.env` de produção**: `DJANGO_SECRET_KEY` nova, `POSTGRES_PASSWORD` forte, `DJANGO_ALLOWED_HOSTS` e `DJANGO_CSRF_TRUSTED_ORIGINS` com o domínio (`https://…`), `PLATFORM_OWNER_EMAIL`, SMTP e os dados de privacidade.
-3. **HTTPS** (obrigatório para instalar o app e usar o GPS): o Nginx do Compose atende na porta 80; coloque na frente um proxy com certificado (Caddy, Traefik, Nginx com Certbot ou o balanceador do provedor) repassando o cabeçalho `X-Forwarded-Proto`. Depois ative `DJANGO_SECURE_SSL_REDIRECT=true` e `DJANGO_SECURE_COOKIES=true`.
+3. **HTTPS** (obrigatório para instalar o app e usar o GPS): o Nginx do Compose atende na porta 80; coloque na frente um proxy com certificado (Caddy, Traefik, Nginx com Certbot ou o balanceador do provedor) repassando os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-For` (sem o segundo, o limite de tentativas de login passa a valer para todos juntos). Depois ative `DJANGO_SECURE_SSL_REDIRECT=true` e `DJANGO_SECURE_COOKIES=true`.
 4. **Subir**: `docker compose up -d --build` (aplica migrações automaticamente) e criar o administrador (veja [Primeiros passos](#primeiros-passos)).
 5. **Agendar tarefas** no cron do servidor:
 
