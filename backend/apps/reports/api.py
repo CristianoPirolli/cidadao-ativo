@@ -8,12 +8,13 @@ import json
 import logging
 import os
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.utils import timezone
@@ -154,10 +155,29 @@ def vote_report_urgency(request, report_id):
         return JsonResponse({'success': False, 'error': 'Erro interno ao registrar voto de urgência'}, status=500)
 
 
+def _reached_report_limit(user) -> bool:
+    """Diz se o cidadão já abriu, na última hora, o máximo de chamados permitido."""
+    limit = settings.REPORT_LIMIT_PER_HOUR
+    if not limit or not user.is_citizen:
+        return False
+    since = timezone.now() - timedelta(hours=1)
+    return Report.objects.filter(user=user, created_at__gte=since).count() >= limit
+
+
+def _report_limit_response():
+    message = (f'Você pode abrir até {settings.REPORT_LIMIT_PER_HOUR} chamados por hora. '
+               'Tente novamente mais tarde.')
+    return JsonResponse({'success': False, 'errors': [message]}, status=429)
+
+
 @login_required
 @require_POST
 def create_report(request):
     try:
+        # Barra cedo, antes de consultar o mapa e processar a foto
+        if _reached_report_limit(request.user):
+            return _report_limit_response()
+
         payload = request.POST.dict() if request.POST else {}
         if not payload and request.body:
             try:
@@ -214,21 +234,31 @@ def create_report(request):
             is_approved=True,
         ).first()
 
-        report = Report.objects.create(
-            title=get_value('title'),
-            description=get_value('description'),
-            category=get_value('category'),
-            lat=lat,
-            lng=lng,
-            image_path=image_path,
-            status=ReportStatus.OPEN,
-            user=request.user,
-            municipio_ibge_id=municipio_ibge_id,
-            municipio_nome=place['municipio'],
-            municipio_uf=place['uf'],
-            assigned_user=orgao,
-            is_anonymous=is_anonymous,
-        )
+        with transaction.atomic():
+            # Trava o cadastro para que envios simultâneos não passem juntos do limite
+            User.objects.select_for_update().get(pk=request.user.pk)
+            report = None
+            if not _reached_report_limit(request.user):
+                report = Report.objects.create(
+                    title=get_value('title'),
+                    description=get_value('description'),
+                    category=get_value('category'),
+                    lat=lat,
+                    lng=lng,
+                    image_path=image_path,
+                    status=ReportStatus.OPEN,
+                    user=request.user,
+                    municipio_ibge_id=municipio_ibge_id,
+                    municipio_nome=place['municipio'],
+                    municipio_uf=place['uf'],
+                    assigned_user=orgao,
+                    is_anonymous=is_anonymous,
+                )
+
+        if report is None:
+            if image_path:
+                default_storage.delete(image_path)
+            return _report_limit_response()
 
         ReportHistory.objects.create(
             report=report,

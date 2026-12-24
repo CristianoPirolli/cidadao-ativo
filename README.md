@@ -250,6 +250,7 @@ Os e-mails enviados são: cadastro aprovado, cadastro recusado (com o motivo), a
 |---|---|---|
 | `PLATFORM_OWNER_EMAIL` | — | E-mail do dono da plataforma (acesso ao painel do dono) |
 | `URGENCY_VOTE_MAX_DISTANCE_METERS` | `200` | Distância máxima do local para votar urgência |
+| `REPORT_LIMIT_PER_HOUR` | `5` | Chamados que um cidadão pode abrir por hora (`0` desliga) |
 | `PRIVACY_CONTROLLER_NAME` | `Cidadão Ativo` | Controlador dos dados, exibido em `/privacidade` |
 | `PRIVACY_CONTACT_EMAIL` | `DEFAULT_FROM_EMAIL` | Contato para pedidos dos titulares (LGPD) |
 | `RESIDENCE_PROOF_RETENTION_DAYS` | `90` | Dias que o comprovante é guardado após a decisão do cadastro |
