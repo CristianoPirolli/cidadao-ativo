@@ -17,14 +17,9 @@ def report_detail(request, report_id):
     report = get_object_or_404(Report.objects.select_related('user', 'assigned_user'), pk=report_id)
     user = request.user
 
-    if user.is_citizen:
-        same_city = (
-            user.municipio_origem_id is not None
-            and report.municipio_ibge_id == user.municipio_origem_id
-        )
-        if not same_city and report.user_id != user.id:
-            messages.error(request, 'Você não tem permissão para visualizar este chamado')
-            return redirect('dashboard')
+    if not Report.visible_to(user).filter(pk=report.pk).exists():
+        messages.error(request, 'Você não tem permissão para visualizar este chamado')
+        return redirect('dashboard')
 
     if user.is_agency and not report.viewed_at:
         report.viewed_at = timezone.now()

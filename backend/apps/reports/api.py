@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.accounts.models import User, UserType
 from apps.core.services.files import validate_image_file
+from apps.locations.services.geocoding import get_city_from_location
 from apps.reports.models import (
     API_STATUS_ALIASES,
     Report,
@@ -49,7 +50,7 @@ def get_reports(request):
         page = int(request.GET.get('page', 1))
         per_page = min(int(request.GET.get('per_page', 50)), 100)
 
-        qs = Report.objects.select_related('user', 'assigned_user')
+        qs = Report.visible_to(request.user).select_related('user', 'assigned_user')
 
         status = request.GET.get('status')
         if status:
@@ -168,13 +169,6 @@ def create_report(request):
             value = payload.get(field, default)
             return value if value not in ('', None) else default
 
-        def resolve_from_user(*attrs):
-            for attr in attrs:
-                value = getattr(request.user, attr, None)
-                if value not in (None, ''):
-                    return value
-            return None
-
         required_fields = ['title', 'description', 'category', 'lat', 'lng']
         errors = [f'Campo {f} é obrigatório' for f in required_fields if not get_value(f)]
         if errors:
@@ -188,6 +182,15 @@ def create_report(request):
         except (TypeError, ValueError):
             return JsonResponse({'success': False, 'errors': ['Latitude e longitude devem ser números']}, status=400)
 
+        if get_value('category') not in ReportCategory.values:
+            return JsonResponse({'success': False, 'errors': ['Categoria inválida']}, status=400)
+
+        # O município vem das coordenadas; o que o cliente enviar é ignorado
+        place = get_city_from_location(lat, lng)
+        if not place.get('valid'):
+            return JsonResponse({'success': False, 'errors': [place.get('error')]}, status=400)
+        municipio_ibge_id = place['municipio_ibge_id']
+
         image_path = None
         if 'image' in request.FILES:
             file = request.FILES['image']
@@ -198,25 +201,12 @@ def create_report(request):
                 ext = os.path.splitext(validation.get('safe_filename') or '')[1].lower()
                 image_path = default_storage.save(f'{uuid.uuid4().hex}{ext}', file)
 
-        municipio_ibge_id_raw = get_value('municipio_ibge_id') or resolve_from_user('municipio_ibge_id', 'municipio_origem_id')
-        municipio_nome = get_value('municipio_nome') or resolve_from_user('municipio_nome', 'municipio_origem_nome')
-        municipio_uf = get_value('municipio_uf') or resolve_from_user('municipio_uf', 'municipio_origem_uf')
-
-        municipio_ibge_id = None
-        if municipio_ibge_id_raw is not None:
-            try:
-                municipio_ibge_id = int(municipio_ibge_id_raw)
-            except (TypeError, ValueError):
-                return JsonResponse({'success': False, 'errors': ['municipio_ibge_id inválido']}, status=400)
-
-        orgao = None
-        if municipio_ibge_id:
-            orgao = User.objects.filter(
-                user_type=UserType.AGENCY,
-                municipio_ibge_id=municipio_ibge_id,
-                is_active=True,
-                is_approved=True,
-            ).first()
+        orgao = User.objects.filter(
+            user_type=UserType.AGENCY,
+            municipio_ibge_id=municipio_ibge_id,
+            is_active=True,
+            is_approved=True,
+        ).first()
 
         report = Report.objects.create(
             title=get_value('title'),
@@ -228,8 +218,8 @@ def create_report(request):
             status=ReportStatus.OPEN,
             user=request.user,
             municipio_ibge_id=municipio_ibge_id,
-            municipio_nome=municipio_nome,
-            municipio_uf=municipio_uf,
+            municipio_nome=place['municipio'],
+            municipio_uf=place['uf'],
             assigned_user=orgao,
         )
 
@@ -253,7 +243,7 @@ def create_report(request):
 @require_GET
 def get_report(request, report_id):
     try:
-        report = Report.objects.select_related('user', 'assigned_user').filter(pk=report_id).first()
+        report = Report.visible_to(request.user).select_related('user', 'assigned_user').filter(pk=report_id).first()
         if not report:
             return JsonResponse({'success': False, 'error': 'Denúncia não encontrada'}, status=404)
         return JsonResponse({'success': True, 'data': report.to_dict()})
@@ -269,7 +259,7 @@ def update_report_status(request, report_id):
         if not (request.user.is_agency or request.user.is_admin):
             return JsonResponse({'success': False, 'error': 'Apenas órgãos ou administradores podem atualizar chamados'}, status=403)
 
-        report = Report.objects.filter(pk=report_id).first()
+        report = Report.visible_to(request.user).filter(pk=report_id).first()
         if not report:
             return JsonResponse({'success': False, 'error': 'Denúncia não encontrada'}, status=404)
 
@@ -346,7 +336,7 @@ def delete_report(request, report_id):
 @require_GET
 def get_report_history(request, report_id):
     try:
-        report = Report.objects.filter(pk=report_id).first()
+        report = Report.visible_to(request.user).filter(pk=report_id).first()
         if not report:
             return JsonResponse({'success': False, 'error': 'Denúncia não encontrada'}, status=404)
         history = ReportHistory.objects.filter(report=report).select_related('user').order_by('created_at')
@@ -363,7 +353,7 @@ def add_comment(request, report_id):
         if not request.user.is_agency:
             return JsonResponse({'success': False, 'error': 'Apenas órgãos competentes podem adicionar comentários'}, status=403)
 
-        report = Report.objects.filter(pk=report_id).first()
+        report = Report.visible_to(request.user).filter(pk=report_id).first()
         if not report:
             return JsonResponse({'success': False, 'error': 'Denúncia não encontrada'}, status=404)
 
