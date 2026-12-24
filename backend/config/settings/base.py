@@ -205,6 +205,8 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', 'noreply@cidadaoativo.com')
 
 # ── Regras de negócio ──────────────────────────────────────────────────────
 URGENCY_VOTE_MAX_DISTANCE_METERS = int(env('URGENCY_VOTE_MAX_DISTANCE_METERS', '200'))
+# Chamados que um cidadão pode abrir por hora (0 desliga o limite)
+REPORT_LIMIT_PER_HOUR = int(env('REPORT_LIMIT_PER_HOUR', '5'))
 PLATFORM_OWNER_EMAIL = (env('PLATFORM_OWNER_EMAIL') or '').strip().lower()
 
 # ── Privacidade (LGPD) ─────────────────────────────────────────────────────
