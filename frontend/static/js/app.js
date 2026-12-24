@@ -163,7 +163,8 @@
     const map = L.map(el, { tap: true }).setView(center, zoom);
     const tiles = getMapConfig();
     if (tiles.markerIcon) {
-      L.Icon.Default.prototype.options.imagePath = '';
+      // Sem isto o Leaflet antepõe a pasta detectada às URLs, que já são completas
+      L.Icon.Default.imagePath = '';
       L.Icon.Default.mergeOptions({
         iconUrl: tiles.markerIcon,
         iconRetinaUrl: tiles.markerIcon2x,
