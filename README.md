@@ -33,6 +33,7 @@ Projeto desenvolvido no PRATIC IV — UNOESC. Os materiais acadêmicos estão em
 **Cidadão**
 - Cadastro com CPF e comprovante de residência (aprovado pelo órgão do seu município)
 - Abertura de chamados com foto, categoria e localização (GPS ou clique no mapa)
+- Opção de abrir o chamado anonimamente (só o dono da plataforma consulta o autor, pelo `/django-admin/`)
 - Detecção automática do município pela coordenada (geocodificação reversa + IBGE)
 - Voto de urgência em chamados próximos (até 200 m, configurável)
 - Aviso por e-mail quando o órgão muda o status ou comenta o chamado (e motivo, em caso de cadastro recusado)
@@ -265,7 +266,7 @@ Todas as rotas retornam JSON no formato `{"success": bool, "data": ..., "error":
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | GET | `/api/reports` | autenticado | Lista paginada (`page`, `per_page`, `status`, `category`), ordenada por votos de urgência, restrita aos chamados que o usuário pode ver |
-| POST | `/api/reports/create` | autenticado | Cria chamado (multipart: `title`, `description`, `category`, `lat`, `lng`, `image`); o município é definido pelas coordenadas |
+| POST | `/api/reports/create` | autenticado | Cria chamado (multipart: `title`, `description`, `category`, `lat`, `lng`, `image`, `anonymous`); o município é definido pelas coordenadas |
 | GET | `/api/reports/<id>` | autenticado | Detalhe do chamado |
 | POST | `/api/reports/<id>/update` | órgão / admin | Altera status (`{"status": "...", "comment": "..."}`) |
 | POST | `/api/reports/<id>/comment` | órgão | Adiciona comentário |

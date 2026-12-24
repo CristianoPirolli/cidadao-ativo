@@ -33,7 +33,7 @@ def report_detail(request, report_id):
             comment='Chamado visualizado pelo órgão responsável',
         )
 
-    history = ReportHistory.objects.filter(report=report).select_related('user').order_by('created_at')
+    history = ReportHistory.objects.filter(report=report).select_related('user', 'report').order_by('created_at')
     has_voted_urgency = (
         user.is_citizen and ReportUrgencyVote.objects.filter(report=report, user=user).exists()
     )
