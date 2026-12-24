@@ -428,7 +428,15 @@ docker compose exec backend python manage.py purge_residence_proofs           # 
 
 1. **Servidor com Docker** e um domínio apontando para ele.
 2. **`.env` de produção**: `DJANGO_SECRET_KEY` nova, `POSTGRES_PASSWORD` forte, `DJANGO_ALLOWED_HOSTS` e `DJANGO_CSRF_TRUSTED_ORIGINS` com o domínio (`https://…`), `PLATFORM_OWNER_EMAIL`, SMTP e os dados de privacidade.
-3. **HTTPS** (obrigatório para instalar o app e usar o GPS): o Nginx do Compose atende na porta 80; coloque na frente um proxy com certificado (Caddy, Traefik, Nginx com Certbot ou o balanceador do provedor) repassando os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-For` (sem o segundo, o limite de tentativas de login passa a valer para todos juntos). Depois ative `DJANGO_SECURE_SSL_REDIRECT=true` e `DJANGO_SECURE_COOKIES=true`.
+3. **HTTPS** (obrigatório para instalar o app e usar o GPS). Com o Caddy, já incluído como opção, defina `DOMINIO=cidadao.seudominio.com.br` no `.env`, aponte o domínio para o servidor, libere as portas 80 e 443 e suba assim:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+   ```
+
+   O Caddy emite e renova o certificado, e o redirecionamento e os cookies seguros são ativados sozinhos. Use os dois `-f` também ao atualizar (requer Docker Compose 2.24.4 ou mais novo). Para testar no próprio computador, use `DOMINIO=localhost` (o navegador vai avisar que o certificado é local).
+
+   Se preferir outro proxy (Traefik, Nginx com Certbot, balanceador do provedor), ele precisa repassar os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-For` (sem o segundo, o limite de tentativas de login passa a valer para todos juntos). Depois ative `DJANGO_SECURE_SSL_REDIRECT=true` e `DJANGO_SECURE_COOKIES=true`.
 4. **Subir**: `docker compose up -d --build` (aplica migrações automaticamente) e criar o administrador (veja [Primeiros passos](#primeiros-passos)).
 5. **Agendar tarefas** no cron do servidor:
 
@@ -441,7 +449,7 @@ docker compose exec backend python manage.py purge_residence_proofs           # 
 
 6. **Conferir**: `curl https://seu-dominio/health` deve responder `{"status": "ok", "database": "ok"}`. Teste num celular o cadastro, um chamado com foto e a instalação do app.
 
-Para atualizar a versão: `git pull && docker compose up -d --build`.
+Para atualizar a versão: `git pull && docker compose up -d --build` (com o Caddy, inclua os dois `-f`).
 
 ## Segurança
 

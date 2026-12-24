@@ -18,6 +18,8 @@ RATELIMIT_IP_META_KEY = 'apps.core.services.client_ip.client_ip'
 
 # Ative quando a aplicação estiver servida via HTTPS
 SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', False)
+# O Docker checa o app por HTTP, de dentro do próprio container
+SECURE_REDIRECT_EXEMPT = [r'^health$']
 SESSION_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', False)
 CSRF_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', False)
 SECURE_HSTS_SECONDS = int(env('DJANGO_SECURE_HSTS_SECONDS', '0'))
