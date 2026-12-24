@@ -192,7 +192,7 @@
               <td data-label="Status"><span class="badge badge-status {{ report.status }}">{{ report.status_display }}</span></td>
               <td data-label="Categoria">{{ report.get_category_display }}</td>
               <td data-label="Urgência">{{ report.urgency_votes_count }} voto(s)</td>
-              <td data-label="Aberto por">{{ report.user.name|default:'Anônimo' }}</td>
+              <td data-label="Aberto por">{% if report.is_anonymous %}Anônimo{% else %}{{ report.user.name|default:'Anônimo' }}{% endif %}</td>
               <td data-label="Data">{{ report.created_at|format_datetime_sp:'%d/%m/%Y' }}</td>
               <td class="text-end cell-actions" data-label="Ações">
                 <a href="{% url 'report_detail' report.id %}" class="btn btn-outline-primary btn-sm">

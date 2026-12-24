@@ -24,6 +24,17 @@ class UserAdmin(BaseUserAdmin):
         }),
     )
 
+    def lookup_allowed(self, lookup, value, request=None):
+        # ``?reports_created__id__exact=`` revelaria o autor de um chamado anônimo
+        if lookup.startswith(('reports_created', 'actions_made')) and not request.user.is_platform_owner:
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
+    def has_delete_permission(self, request, obj=None):
+        # A confirmação de exclusão lista o histórico do usuário e revelaria
+        # chamados anônimos; os demais administradores podem desativar a conta.
+        return request.user.is_platform_owner
+
 
 @admin.register(ApprovalRequest)
 class ApprovalRequestAdmin(admin.ModelAdmin):

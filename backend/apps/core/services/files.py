@@ -1,11 +1,13 @@
 """
 Serviço de validação de arquivos
 """
+import io
 import os
 
 from django.core.exceptions import SuspiciousFileOperation
+from django.core.files.base import ContentFile
 from django.utils.text import get_valid_filename
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Extensões permitidas para imagens de reports
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
@@ -249,3 +251,22 @@ def validate_document_file(file, max_size_mb: int = 5) -> dict:
         'safe_filename': safe_name,
         'file_size': file_size
     }
+
+
+def strip_image_metadata(file) -> ContentFile:
+    """
+    Regrava a imagem sem metadados (GPS, aparelho, data), já na orientação
+    correta. Imagens animadas ficam só com o primeiro quadro.
+    """
+    file.seek(0)
+    original = Image.open(file)
+    image_format = original.format
+    image = ImageOps.exif_transpose(original)
+    image.info = {key: value for key, value in image.info.items() if key in ('transparency', 'icc_profile')}
+
+    options = {'icc_profile': image.info.get('icc_profile')}
+    if image_format in ('JPEG', 'WEBP'):
+        options['quality'] = 90
+    buffer = io.BytesIO()
+    image.save(buffer, format=image_format, **options)
+    return ContentFile(buffer.getvalue())

@@ -42,7 +42,12 @@
             <dt>Atualizado em</dt>
             <dd>{{ report.updated_at|format_datetime_sp:'%d/%m/%Y às %H:%M' }}</dd>
           </div>
-          {% if report.user %}
+          {% if report.is_anonymous %}
+          <div>
+            <dt>Aberto por</dt>
+            <dd>Anônimo{% if report.user_id == user.id %} (você){% endif %}</dd>
+          </div>
+          {% elif report.user %}
           <div>
             <dt>Aberto por</dt>
             <dd>
@@ -140,7 +145,7 @@
                   {% else %}{{ entry.action }}{% endif %}
                 </p>
                 <p class="text-muted small mb-1">
-                  {{ entry.created_at|format_datetime_sp }}{% if entry.user %} · {{ entry.user.name }}{% endif %}
+                  {{ entry.created_at|format_datetime_sp }}{% if entry.actor_name %} · {{ entry.actor_name }}{% endif %}
                 </p>
                 {% if entry.action == 'status_alterado' and entry.old_status and entry.new_status %}
                   <p class="small mb-1">

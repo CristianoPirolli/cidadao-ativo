@@ -55,6 +55,9 @@ class Report(models.Model):
     municipio_nome = models.CharField(max_length=100, null=True, blank=True)
     municipio_uf = models.CharField(max_length=2, null=True, blank=True)
 
+    # Oculta o autor de moradores e órgãos; o vínculo continua gravado em ``user``
+    is_anonymous = models.BooleanField('anônimo', default=False)
+
     # Relacionamentos
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -126,11 +129,14 @@ class Report(models.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
             'viewed_at': self.viewed_at.isoformat() if self.viewed_at else None,
-            'user_id': self.user_id,
+            'is_anonymous': self.is_anonymous,
+            'user_id': None if self.is_anonymous else self.user_id,
             'assigned_to': self.assigned_user_id,
             'urgency_votes_count': self.urgency_votes_count,
         }
-        if self.user:
+        if self.is_anonymous:
+            data['user_name'] = 'Anônimo'
+        elif self.user:
             data['user_name'] = self.user.name
         if self.assigned_user:
             data['assigned_name'] = self.assigned_user.name
@@ -158,19 +164,37 @@ class ReportHistory(models.Model):
     def __str__(self):
         return f'<ReportHistory {self.id}: {self.action} on Report {self.report_id}>'
 
+    @property
+    def is_by_anonymous_author(self):
+        return self.report.is_anonymous and self.user_id == self.report.user_id
+
+    @property
+    def hides_actor(self):
+        """Não revela quem votou nem o autor de um chamado anônimo."""
+        return self.action == 'voto_urgencia' or self.is_by_anonymous_author
+
+    @property
+    def actor_name(self):
+        if self.action == 'voto_urgencia':
+            return None
+        if self.is_by_anonymous_author:
+            return 'Anônimo'
+        return self.user.name if self.user else None
+
     def to_dict(self):
         data = {
             'id': self.id,
             'report_id': self.report_id,
-            'user_id': self.user_id,
+            'user_id': None if self.hides_actor else self.user_id,
             'action': self.action,
             'old_status': self.old_status,
             'new_status': self.new_status,
             'comment': self.comment,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
-        if self.user:
-            data['user_name'] = self.user.name
+        if self.actor_name:
+            data['user_name'] = self.actor_name
+        if self.user and not self.hides_actor:
             data['user_type'] = self.user.user_type
         return data
 

@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.models import User, UserType
-from apps.core.services.files import validate_image_file
+from apps.core.services.files import strip_image_metadata, validate_image_file
 from apps.locations.services.geocoding import get_city_from_location
 from apps.reports.models import (
     API_STATUS_ALIASES,
@@ -191,6 +191,8 @@ def create_report(request):
             return JsonResponse({'success': False, 'errors': [place.get('error')]}, status=400)
         municipio_ibge_id = place['municipio_ibge_id']
 
+        is_anonymous = str(payload.get('anonymous', '')).lower() in {'1', 'true', 'on', 'yes'}
+
         image_path = None
         if 'image' in request.FILES:
             file = request.FILES['image']
@@ -199,7 +201,11 @@ def create_report(request):
                 if not validation.get('valid'):
                     return JsonResponse({'success': False, 'errors': [validation.get('message')]}, status=400)
                 ext = os.path.splitext(validation.get('safe_filename') or '')[1].lower()
-                image_path = default_storage.save(f'{uuid.uuid4().hex}{ext}', file)
+                try:
+                    clean_file = strip_image_metadata(file)
+                except (OSError, ValueError):
+                    return JsonResponse({'success': False, 'errors': ['Não foi possível ler a imagem']}, status=400)
+                image_path = default_storage.save(f'{uuid.uuid4().hex}{ext}', clean_file)
 
         orgao = User.objects.filter(
             user_type=UserType.AGENCY,
@@ -221,6 +227,7 @@ def create_report(request):
             municipio_nome=place['municipio'],
             municipio_uf=place['uf'],
             assigned_user=orgao,
+            is_anonymous=is_anonymous,
         )
 
         ReportHistory.objects.create(
@@ -228,7 +235,7 @@ def create_report(request):
             user=request.user,
             action='criado',
             new_status=ReportStatus.OPEN,
-            comment=f'Chamado criado por {request.user.name}',
+            comment='Chamado criado anonimamente' if is_anonymous else f'Chamado criado por {request.user.name}',
         )
 
         logger.info(f'Report criado: {report.id} - {report.title}')
@@ -339,7 +346,7 @@ def get_report_history(request, report_id):
         report = Report.visible_to(request.user).filter(pk=report_id).first()
         if not report:
             return JsonResponse({'success': False, 'error': 'Denúncia não encontrada'}, status=404)
-        history = ReportHistory.objects.filter(report=report).select_related('user').order_by('created_at')
+        history = ReportHistory.objects.filter(report=report).select_related('user', 'report').order_by('created_at')
         return JsonResponse({'success': True, 'data': [h.to_dict() for h in history]})
     except Exception as e:
         logger.exception(f'Erro ao buscar histórico do report {report_id}: {e}')

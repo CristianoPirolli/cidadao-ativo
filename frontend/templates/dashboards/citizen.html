@@ -47,7 +47,7 @@
         <div class="d-flex flex-wrap gap-2 mb-2">
           <span class="badge badge-status {{ report.status }}">{{ report.status_display }}</span>
           <span class="badge badge-category">{{ report.get_category_display }}</span>
-          {% if report.user_id == user.id %}<span class="badge text-bg-light border">Seu chamado</span>{% endif %}
+          {% if report.user_id == user.id %}<span class="badge text-bg-light border">Seu chamado{% if report.is_anonymous %} (anônimo){% endif %}</span>{% endif %}
         </div>
         <h3 class="report-card-title">
           <a href="{% url 'report_detail' report.id %}">{{ report.title }}</a>

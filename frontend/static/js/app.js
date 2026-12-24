@@ -279,6 +279,7 @@
         title: form.elements.title.value,
         category: form.elements.category.value,
         description: form.elements.description.value,
+        anonymous: form.elements.anonymous.checked,
       };
       if (marker) {
         const { lat, lng } = marker.getLatLng();
@@ -302,6 +303,7 @@
       ['title', 'category', 'description'].forEach((name) => {
         if (data[name]) form.elements[name].value = data[name];
       });
+      form.elements.anonymous.checked = data.anonymous === true;
       if (typeof data.lat === 'number' && typeof data.lng === 'number') {
         placeMarker(data.lat, data.lng, 17);
         setStatus('Local recuperado do rascunho. Toque no mapa para mudar.', 'success');
