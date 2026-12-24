@@ -422,6 +422,14 @@ Bootstrap, Bootstrap Icons e Leaflet ficam em `frontend/static/vendor/` (sem CDN
 docker compose exec backend python manage.py purge_residence_proofs           # use --dry-run para só listar
 ```
 
+- Fotos de chamados enviadas antes da limpeza automática ainda podem ter a localização de quem as tirou. Rode uma vez, depois de fazer uma cópia (os arquivos são substituídos; apague a cópia depois de conferir):
+
+```bash
+docker compose cp backend:/vol/media ./copia-fotos
+docker compose exec backend python manage.py strip_photo_metadata --dry-run  # só lista
+docker compose exec backend python manage.py strip_photo_metadata
+```
+
 - Tradutor de Libras [VLibras](https://www.gov.br/governodigital/pt-br/vlibras), do governo federal, em todas as páginas. Desligue com `VLIBRAS_ENABLED=false`.
 
 ## Colocando em produção
