@@ -1,0 +1,4 @@
+# Recebe o HTTPS e repassa ao Nginx. O certificado é emitido e renovado sozinho.
+{$DOMINIO} {
+	reverse_proxy nginx:80
+}

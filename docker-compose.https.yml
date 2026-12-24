@@ -1,0 +1,37 @@
+# HTTPS com Caddy (opcional). Defina DOMINIO no .env e rode:
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Requer Docker Compose 2.24.4 ou mais novo (por causa do !override).
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:?Defina DOMINIO no .env (ex. cidadao.seudominio.com.br)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - nginx
+
+  nginx:
+    # A porta HTTP passa a responder só no próprio servidor
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-8000}:80"
+
+  backend:
+    environment:
+      DJANGO_ALLOWED_HOSTS: ${DOMINIO},localhost,127.0.0.1
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${DOMINIO}
+      DJANGO_SECURE_SSL_REDIRECT: "true"
+      DJANGO_SECURE_COOKIES: "true"
+
+volumes:
+  # Guarda os certificados; apagar faz o Caddy pedir tudo de novo
+  caddy_data:
+  caddy_config:
