@@ -264,8 +264,8 @@ Todas as rotas retornam JSON no formato `{"success": bool, "data": ..., "error":
 
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| GET | `/api/reports` | autenticado | Lista paginada (`page`, `per_page`, `status`, `category`), ordenada por votos de urgência |
-| POST | `/api/reports/create` | autenticado | Cria chamado (multipart: `title`, `description`, `category`, `lat`, `lng`, `image`, `municipio_*`) |
+| GET | `/api/reports` | autenticado | Lista paginada (`page`, `per_page`, `status`, `category`), ordenada por votos de urgência, restrita aos chamados que o usuário pode ver |
+| POST | `/api/reports/create` | autenticado | Cria chamado (multipart: `title`, `description`, `category`, `lat`, `lng`, `image`); o município é definido pelas coordenadas |
 | GET | `/api/reports/<id>` | autenticado | Detalhe do chamado |
 | POST | `/api/reports/<id>/update` | órgão / admin | Altera status (`{"status": "...", "comment": "..."}`) |
 | POST | `/api/reports/<id>/comment` | órgão | Adiciona comentário |

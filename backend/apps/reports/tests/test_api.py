@@ -15,6 +15,18 @@ def test_distance_meters():
 
 @pytest.mark.django_db
 class TestCreateReport:
+    @pytest.fixture(autouse=True)
+    def geocoding(self, monkeypatch):
+        """Evita chamar o Nominatim; cada teste pode trocar o resultado."""
+        result = {
+            'valid': True,
+            'municipio': MUNICIPIO['nome'],
+            'uf': MUNICIPIO['uf'],
+            'municipio_ibge_id': MUNICIPIO['id'],
+        }
+        monkeypatch.setattr('apps.reports.api.get_city_from_location', lambda lat, lng: result)
+        return result
+
     def payload(self, **extra):
         data = {
             'title': 'Buraco na rua',
@@ -46,6 +58,29 @@ class TestCreateReport:
         assert report.assigned_user == agency
         assert report.image_path.endswith('.png')
         assert ReportHistory.objects.filter(report=report, action='criado').exists()
+
+    def test_rejects_unknown_category(self, client, citizen):
+        client.force_login(citizen)
+        response = client.post(reverse('api_create_report'), self.payload(category='inventada'))
+        assert response.status_code == 400
+        assert not Report.objects.exists()
+
+    def test_ignores_municipality_sent_by_client(self, client, citizen, agency):
+        client.force_login(citizen)
+        data = self.payload(municipio_ibge_id=1, municipio_nome='Outra', municipio_uf='XX')
+        assert client.post(reverse('api_create_report'), data).status_code == 201
+        report = Report.objects.get()
+        assert report.municipio_ibge_id == MUNICIPIO['id']
+        assert report.municipio_nome == MUNICIPIO['nome']
+        assert report.assigned_user == agency
+
+    def test_rejects_location_without_municipality(self, client, citizen, geocoding):
+        geocoding.clear()
+        geocoding.update(valid=False, error='Município não identificado')
+        client.force_login(citizen)
+        response = client.post(reverse('api_create_report'), self.payload())
+        assert response.status_code == 400
+        assert not Report.objects.exists()
 
     def test_validates_required_fields(self, client, citizen):
         client.force_login(citizen)
@@ -168,3 +203,51 @@ def test_update_status_with_non_string_returns_400(client, agency, report):
     response = client.post(reverse('api_update_report', args=[report.id]),
                            data=json.dumps({'status': ['resolvido']}), content_type='application/json')
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestOtherCityAccess:
+    @pytest.fixture
+    def other_agency(self, agency):
+        agency.pk = None
+        agency.email = 'outra@example.com'
+        agency.cnpj = '00000000000191'
+        agency.municipio_ibge_id = 1
+        agency.save()
+        return agency
+
+    @pytest.fixture
+    def outsider(self, other_citizen):
+        other_citizen.municipio_origem_id = 1
+        other_citizen.save()
+        return other_citizen
+
+    def post(self, client, name, report, data):
+        return client.post(reverse(name, args=[report.id]), data=json.dumps(data), content_type='application/json')
+
+    def test_agency_cannot_change_or_comment(self, client, report, other_agency):
+        client.force_login(other_agency)
+        assert self.post(client, 'api_update_report', report, {'status': 'resolvido'}).status_code == 404
+        assert self.post(client, 'api_add_comment', report, {'comment': 'x'}).status_code == 404
+        report.refresh_from_db()
+        assert report.status == 'aberto'
+        assert not ReportHistory.objects.filter(report=report).exists()
+
+    def test_agency_page_does_not_mark_viewed(self, client, report, other_agency):
+        client.force_login(other_agency)
+        assert client.get(reverse('report_detail', args=[report.id])).status_code == 302
+        report.refresh_from_db()
+        assert report.viewed_at is None
+
+    @pytest.mark.parametrize('user_fixture', ['outsider', 'other_agency'])
+    def test_cannot_read(self, client, report, user_fixture, request):
+        client.force_login(request.getfixturevalue(user_fixture))
+        assert client.get(reverse('api_get_report', args=[report.id])).status_code == 404
+        assert client.get(reverse('api_report_history', args=[report.id])).status_code == 404
+        assert client.get(reverse('api_get_reports')).json()['data'] == []
+
+    def test_author_keeps_access_after_moving(self, client, report, citizen):
+        citizen.municipio_origem_id = 1
+        citizen.save()
+        client.force_login(citizen)
+        assert client.get(reverse('api_get_report', args=[report.id])).status_code == 200

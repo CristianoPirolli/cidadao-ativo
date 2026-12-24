@@ -3,6 +3,7 @@ import os
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -91,6 +92,25 @@ class Report(models.Model):
     @property
     def status_color(self):
         return STATUS_COLORS.get(self.status, 'secondary')
+
+    @classmethod
+    def visible_to(cls, user):
+        """
+        Chamados que o usuário pode ver e, no caso de órgão, atender:
+        administrador vê todos; órgão, os do seu município ou atribuídos a ele;
+        cidadão, os do seu município de origem e os que ele mesmo abriu.
+        """
+        if user.is_admin:
+            return cls.objects.all()
+        if user.is_agency:
+            own = Q(assigned_user=user)
+            city = user.municipio_ibge_id
+        else:
+            own = Q(user=user)
+            city = user.municipio_origem_id
+        if city is not None:
+            own |= Q(municipio_ibge_id=city)
+        return cls.objects.filter(own)
 
     def to_dict(self):
         data = {
